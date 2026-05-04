@@ -1,0 +1,9 @@
+*.png
+*.jpeg
+*.jpg
+*.mexw64
+*.mat
+*.h5
+*.asv
+
+!exmaple.png
