@@ -1,22 +1,28 @@
-function valid = check_constraints(p)
+function valid = check_constraints(p, cfg)
+% CHECK_CONSTRAINTS  Accept/reject a sampled model.
+%   - interfaces keep their order with at least hmin vertical separation
+%     (checked at both side edges; interfaces are straight lines, so this
+%     holds across the whole domain)
+%   - optionally, every interface crosses the visible domain
+%   - the model center keeps the required perpendicular interface clearance
 
-    % Boundary depths
-    z1_0 = p.z1c + p.m1*(p.xmin - p.xc);
-    z1_L = p.z1c + p.m1*(p.xmax - p.xc);
+    nI = numel(p.zic);
+    if nI == 0
+        valid = true;
+        return
+    end
 
-    z2_0 = p.z2c + p.m2*(p.xmin - p.xc);
-    z2_L = p.z2c + p.m2*(p.xmax - p.xc);
+    zL = p.zic + p.m * (p.xmin - p.xc);   % depth at left edge
+    zR = p.zic + p.m * (p.xmax - p.xc);   % depth at right edge
 
-    % ---- Visibility ----
-    visible1 = max([z1_0, z1_L]) >= p.zmin && ...
-               min([z1_0, z1_L]) <= p.zmax;
+    ordered = all(diff(zL) >= p.hmin & diff(zL) > 0) && ...
+              all(diff(zR) >= p.hmin & diff(zR) > 0);
 
-    visible2 = max([z2_0, z2_L]) >= p.zmin && ...
-               min([z2_0, z2_L]) <= p.zmax;
+    visible = true;
+    if cfg.layer.require_visible
+        visible = all(max(zL, zR) >= p.zmin & min(zL, zR) <= p.zmax);
+    end
 
-    % ---- Non-intersection ----
-    ordered = (z1_0 + p.hmin < z2_0) && ...
-              (z1_L + p.hmin < z2_L);
-
-    valid = visible1 && visible2 && ordered;
+    center_clearance = abs(p.zic - p.zc) ./ hypot(1, p.m);
+    valid = ordered && visible && all(center_clearance >= cfg.layer.min_center_clearance);
 end
