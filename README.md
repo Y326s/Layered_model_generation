@@ -2,14 +2,14 @@
 
 MATLAB generator for 2D layered resistivity models (N layers with straight,
 tilted interfaces) with optional isolated anomalies. Outputs are written in
-the YS data-set HDF5 format and/or the Shubin 2.5D C++ input format.
+a per-model layered HDF5 format by default, with optional YS data-set HDF5 and Shubin 2.5D C++ exports.
 
 ## Quick start
 
-Open `main_generate.m`, set `preset` (`'default'` or `'hdd'`), override any
-fields, and run it. Each execution writes to its own
-`output/modelset_MMddyy_HHmmss_<seed>/` folder. The seed is `-1` when
-`cfg.seed` is empty. A collision adds a numeric suffix.
+### Random models
+
+Open `main_generate.m`, set `preset` (`'default'` or `'hdd'`), set
+`cfg.n_models` to the desired count, and run it.
 
 ```matlab
 cfg = config_default();          % or config_hdd()
@@ -18,13 +18,32 @@ cfg = finalize_config(cfg);      % validate + convert lengths to m
 ds  = generate_models(cfg);
 ```
 
+### Fixed-geometry resistivity sweep
+
+Open and run `main_resistivity_sweep.m`. Set `cfg.layer.zc_fixed` to the
+interface depths at `x = xc` in `cfg.len_unit`, ordered from top to bottom.
+Set `cfg.layer.theta_fixed` to the corresponding dips in degrees. Positive
+dip deepens the interface to the right. Use one depth and dip per interface.
+
+Edit `rho_top`, `rho_middle`, and `rho_bottom` in Ω·m. All layer lists must
+have the same length. Model `i` takes entry `i` from each list. For example,
+`[5 10]`, `[20 20]`, and `[100 150]` produce models with layer resistivities
+`[5 20 100]` and `[10 20 150]`. To change the layer count, update
+`rho_lists` and supply one fewer interface than layer lists.
+
+### Run folders
+
+Both scripts use the same output formats and write to
+`output/modelset_MMddyy_HHmmss_<seed>/`. An empty `cfg.seed` is recorded as
+`-1`. A collision adds a numeric suffix.
+
 ## Presets
 
 | | `config_default` | `config_hdd` |
 |---|---|---|
 | Input length unit | m (SI) | ft (converted to m) |
 | Domain | x and z: −30 to 30 m between outermost centers | x: −20–20 ft, z: −15–10 ft |
-| Models / grid | 24 / 128 × 128 cell centers | 1 / 1001 × 751 nodes |
+| Models / grid | 1000 / 128 × 128 cell centers | 1 / 1001 × 751 nodes |
 | Layers | 3, random depth and tilt (±30°), minimum vertical gap 3 m | 3, interfaces fixed at 0 ft and 9 ft, flat |
 | Resistivity | log-uniform in 0.1–1000 Ω·m | air fixed at 1e4; soil sampled 0.1–1000 Ω·m |
 | Anomalies | none | 2 pipes (ρ = 1e-6): circle r = 3 in, rect 8 × 12 in |
@@ -35,7 +54,7 @@ ds  = generate_models(cfg);
 |---|---|
 | `n_layers` | number of layers N (N−1 interfaces) |
 | `hmin` | minimum vertical separation between adjacent interfaces |
-| `min_center_clearance` | minimum perpendicular distance from the model center to any interface, in the preset's input length unit. Defaults to 1 m for `default` and 0 ft for the fixed-geometry HDD preset. |
+| `min_center_clearance` | minimum perpendicular distance from the model center to any interface, in the preset's input length unit. Defaults to 0.5 m for `default` and 0 ft for the fixed-geometry HDD preset. |
 | `zc_range` / `zc_fixed` | interface depth at x = xc: sampling range, or fixed values |
 | `theta_range` / `theta_fixed` | interface tilt (deg); NaN entries in `theta_fixed` are sampled |
 | `rho_range`, `rho_dist` | layer resistivity range (Ω·m), `'log'` or `'linear'` sampling |
@@ -60,7 +79,8 @@ cfg.anomalies(end+1) = make_anomaly('rect', 'xc',-10, 'zc',5, 'w',4, 'h',2, 'rho
   paper bounds are stored as `NaN`; `/parameters/bounds` describes the current
   generator's parameter limits.
   The root `seed` attribute stores `cfg.seed` as an integer, with `-1`
-  indicating that the run used MATLAB's current random state.
+  indicating that no seed was specified. Random generation then uses MATLAB's
+  current random state.
 - `config.json`: generation settings, also embedded in each HDF5 file.
 - `manifest.json`: model IDs, relative HDF5 paths, model parameters, and
   SHA-256 hashes of the `/model/Rh` arrays in on-disk `(x,z)` order.
@@ -79,7 +99,7 @@ cfg.anomalies(end+1) = make_anomaly('rect', 'xc',-10, 'zc',5, 'w',4, 'h',2, 'rho
 
 ## Files
 
-`main_generate.m` (entry), `config_default.m`, `config_hdd.m`, `finalize_config.m`,
+`main_generate.m` (random entry), `main_resistivity_sweep.m` (sweep entry), `config_default.m`, `config_hdd.m`, `finalize_config.m`,
 `generate_models.m`, `sample_params.m`, `check_constraints.m`, `build_rho.m`,
 `make_anomaly.m`, `plot_model.m`, `save_layered_h5.m`, `save_ys_h5.m`,
 `save_shubin_h5.m`, `rho2gray.m`.

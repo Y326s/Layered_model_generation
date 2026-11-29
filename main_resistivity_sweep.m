@@ -7,8 +7,8 @@ cfg.seed = [];
 
 % Interfaces are listed from top to bottom. Depths are measured at x = xc
 % in cfg.len_unit. Positive dip deepens the interface toward the right.
-cfg.layer.zc_fixed = [-4, 4];
-cfg.layer.theta_fixed = [2, 2];
+cfg.layer.zc_fixed = [-5, 15];
+cfg.layer.theta_fixed = [10, -20];
 
 % One list per layer, top to bottom, in ohm-m. Model i takes entry i
 % from every list. Repeat values in a list to hold that layer constant.
