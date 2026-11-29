@@ -31,6 +31,22 @@ function cfg = finalize_config(cfg)
     end
     cfg.is_si = true;
 
+    if isfield(cfg.layer, 'grf')
+        validateattributes(cfg.layer.grf.sigma, {'numeric'}, ...
+                           {'real', 'finite', 'scalar', 'nonnegative'});
+        validateattributes(cfg.layer.grf.length_scale, {'numeric'}, ...
+                           {'real', 'finite', 'scalar', 'positive'});
+        validateattributes(cfg.grid.Nx, {'numeric'}, {'scalar', 'integer', '>=', 2});
+        assert(isfinite(cfg.domain.xsize) && cfg.domain.xsize > 0, ...
+               'GRF geometry needs a positive finite horizontal extent.');
+        cfg.layer.grf.sigma = cfg.layer.grf.sigma * s;
+        cfg.layer.grf.length_scale = cfg.layer.grf.length_scale * s;
+        if isfield(cfg, 'tool_position')
+            assert(abs(cfg.tool_position(1) - cfg.domain.xc) <= cfg.domain.xsize/2, ...
+                   'GRF tool x must be within the sampled horizontal domain.');
+        end
+    end
+
     % ---- checks
     L  = cfg.layer;
     nL = L.n_layers;

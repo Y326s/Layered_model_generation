@@ -1,7 +1,7 @@
 # Layered_model_generation
 
 MATLAB generator for 2D layered resistivity models (N layers with straight,
-tilted interfaces) with optional isolated anomalies. Outputs are written in
+tilted interfaces or GRF-curved interfaces) with optional isolated anomalies. Outputs are written in
 a per-model layered HDF5 format by default, with optional YS data-set HDF5 and Shubin 2.5D C++ exports.
 
 ## Quick start
@@ -17,6 +17,28 @@ cfg.layer.n_layers = 4;          % lengths are in cfg.len_unit
 cfg = finalize_config(cfg);      % validate + convert lengths to m
 ds  = generate_models(cfg);
 ```
+
+### Curved interfaces with a Gaussian random field
+
+Run `main_generate_grf.m` to generate curved layered models. Each interface
+is a tilted baseline plus an independent one-dimensional Gaussian random field
+with squared-exponential covariance. Set `cfg.layer.grf.sigma` for the prior
+standard deviation and `cfg.layer.grf.length_scale` for the horizontal
+correlation length. Both use `cfg.len_unit`. The default seed makes runs
+reproducible. Use a grid that resolves the chosen correlation length.
+
+The generator represents each profile by linear interpolation between grid
+columns. It rejects geometries that violate minimum vertical spacing, visibility
+when enabled, or minimum distance from the model center. These constraints
+affect the distribution of accepted profiles.
+
+The usual model set includes resistivity maps and previews. For curved models,
+the per-model HDF5 type is `curved_grf` and `/model/interface_z_m` stores the
+actual depths on the `/grid/x_vec` coordinates in disk order `(x, interface)`.
+In MATLAB, `ds.interface_z` and the optional YS HDF5 dataset
+`/interface_z_m` use model-by-interface-by-column order. The existing depth
+and tilt parameters describe the baselines. GRF settings are also saved in the
+configuration metadata.
 
 ### Fixed-geometry resistivity sweep
 

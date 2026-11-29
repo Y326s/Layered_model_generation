@@ -26,6 +26,10 @@ function save_ys_h5(h5_name, ds)
         put(h5_name, '/slope_ds', [ds.theta ds.slope]);
     end
 
+    if isfield(ds, 'interface_z')
+        put(h5_name, '/interface_z_m', ds.interface_z);
+    end
+
     nA = numel(cfg.anomalies);
     if nA > 0
         A = zeros(nA, 7);

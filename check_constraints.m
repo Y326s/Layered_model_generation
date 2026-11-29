@@ -1,14 +1,23 @@
 function valid = check_constraints(p, cfg)
 % CHECK_CONSTRAINTS  Accept/reject a sampled model.
 %   - interfaces keep their order with at least hmin vertical separation
-%     (checked at both side edges; interfaces are straight lines, so this
-%     holds across the whole domain)
+%     (checked at both ends of each linear segment)
 %   - optionally, every interface crosses the visible domain
 %   - the model center keeps the required perpendicular interface clearance
 
     nI = numel(p.zic);
     if nI == 0
         valid = true;
+        return
+    end
+
+    if isfield(p, 'interface_z')
+        gaps = diff(p.interface_z, 1, 1);
+        ordered = all(gaps(:) >= p.hmin & gaps(:) > 0);
+        visible = ~cfg.layer.require_visible || ...
+            all(max(p.interface_z, [], 2) >= p.zmin & min(p.interface_z, [], 2) <= p.zmax);
+        [~, clearance] = interface_geometry(p, p.xc, p.zc);
+        valid = ordered && visible && all(clearance >= cfg.layer.min_center_clearance);
         return
     end
 

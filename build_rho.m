@@ -3,8 +3,15 @@ function [rho, region] = build_rho(p, XX, ZZ, anomalies)
 
     rho = p.rho(1) * ones(size(ZZ));
     region = zeros(size(ZZ), 'uint8');
+    if isfield(p, 'interface_z')
+        depths = interface_geometry(p, XX(1, :));
+    end
     for k = 1:numel(p.zic)
-        zk = p.zic(k) + p.m(k) * (XX - p.xc);
+        if isfield(p, 'interface_z')
+            zk = depths(k, :);
+        else
+            zk = p.zic(k) + p.m(k) * (XX - p.xc);
+        end
         below = ZZ >= zk;
         rho(below) = p.rho(k+1);
         region(below) = k;

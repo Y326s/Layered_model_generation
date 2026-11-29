@@ -8,7 +8,9 @@ function parameters = save_layered_h5(filename, model_id, ds, p, rho, region)
     if isfield(cfg, 'tool_position')
         tool = cfg.tool_position;
     end
-    tool_depths = p.zic + p.m * (tool(1) - p.xc);
+    [tool_depths, distances] = interface_geometry(p, tool(1), tool(2));
+    tool_depths = tool_depths.';
+    curved = isfield(p, 'interface_z');
     [model_type, names, units, values, bounds, paper_bounds] = ...
         model_parameters(p, cfg.layer, tool, tool_depths);
     parameters = cell2struct(num2cell(values), names, 2);
@@ -36,6 +38,10 @@ function parameters = save_layered_h5(filename, model_id, ds, p, rho, region)
     put_map('/model/Rv', rho, 'ohm m');
     put_map('/model/dip', zeros(size(rho)), 'degree');
     put('/model/region_id', region, [nz nx], region_props);
+    if curved
+        put('/model/interface_z_m', p.interface_z, [numel(p.zic) nx]);
+        put_attr('/model/interface_z_m', 'axis_order', "x,interface");
+    end
 
     put('/parameters/values', values, numel(values));
     put('/parameters/bounds', bounds.', [2 numel(values)]);
@@ -52,7 +58,11 @@ function parameters = save_layered_h5(filename, model_id, ds, p, rho, region)
         put('/quality/adjacency', int8([0:n_layers-2; 1:n_layers-1]), [2 n_layers-1]);
         ratio = p.rho(2:end) ./ p.rho(1:end-1);
         min_ratio = min(max(ratio, 1 ./ ratio));
-        clearance = min(abs(tool_depths - tool(2)) .* cosd(p.theta));
+        if curved
+            clearance = min(distances);
+        else
+            clearance = min(abs(tool_depths - tool(2)) .* cosd(p.theta));
+        end
     else
         put_empty_adjacency();
         min_ratio = NaN;
@@ -84,6 +94,10 @@ function parameters = save_layered_h5(filename, model_id, ds, p, rho, region)
         'material', 'isotropic Rh=Rv; dip=0; region_id labels background layers from zero', ...
         'disk', 'model and 2D grid datasets axes=(x,z); z_vec ascending depth', ...
         'paper_bounds', 'NaN marks bounds unavailable from the supplied reference');
+    if curved
+        conventions.layered = ['zc and theta describe the baseline; actual depths are in ' ...
+                               '/model/interface_z_m with linear interpolation along x'];
+    end
     put_attr('/', 'schema_version', "fig3-model-v2-tool-bias");
     put_attr('/', 'model_type', string(model_type));
     put_attr('/', 'model_id', int64(model_id));
@@ -202,7 +216,7 @@ function [kind, names, units, values, bounds, paper] = model_parameters(p, layer
         rho_bounds(fixed, :) = repmat(p.rho(fixed).', 1, 2);
     end
     rho_names = arrayfun(@(i) sprintf('rho%d', i), 1:n_layers, 'UniformOutput', false);
-    if n_layers == 3
+    if n_layers == 3 && ~isfield(p, 'interface_z')
         offsets = (tool_depths - tool(2)) .* cosd(angles);
         radius = max(abs(depth_bounds(:) - tool(2))) + abs(tool(1) - p.xc);
         if angles(1) == angles(2)
@@ -222,6 +236,7 @@ function [kind, names, units, values, bounds, paper] = model_parameters(p, layer
         end
     else
         kind = 'layered';
+        if isfield(p, 'interface_z'), kind = 'curved_grf'; end
         depth_names = arrayfun(@(i) sprintf('zc%d', i), 1:n_interfaces, 'UniformOutput', false);
         angle_names = arrayfun(@(i) sprintf('theta%d', i), 1:n_interfaces, 'UniformOutput', false);
         names = [depth_names angle_names];

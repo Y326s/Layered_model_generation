@@ -16,6 +16,9 @@ function metadata = modelset_config(cfg)
     if strcmp(cfg.layer.rho_dist, 'explicit')
         geometry_sampling = 'Fixed interface depths and tilts';
     end
+    if isfield(cfg.layer, 'grf') && cfg.layer.n_layers > 1
+        geometry_sampling = 'Tilted baselines plus independent squared-exponential GRFs with geometric rejection';
+    end
     metadata = struct('nx', cfg.grid.Nx, 'nz', cfg.grid.Nz, 'extent', extent, ...
         'min_ratio', NaN, 'min_thickness', cfg.layer.hmin, 'min_distance', NaN, ...
         'fault_min_difference', NaN, 'min_fraction', NaN, 'min_angle', NaN, ...

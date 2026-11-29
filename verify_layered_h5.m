@@ -17,10 +17,15 @@ function [digest, tool_layer, clearance] = verify_layered_h5(filename, ds, p, rh
 
     tool = [p.xc p.zc];
     if isfield(ds.cfg, 'tool_position'), tool = ds.cfg.tool_position; end
-    interface_offsets = p.zic + p.m * (tool(1) - p.xc) - tool(2);
+    if isfield(p, 'interface_z')
+        assert(isequal(read('/model/interface_z_m'), p.interface_z), ...
+               'Interface profile readback failed for %s.', filename);
+    end
+    [tool_depths, distances] = interface_geometry(p, tool(1), tool(2));
+    interface_offsets = tool_depths - tool(2);
     expected_clearance = NaN;
     if ~isempty(interface_offsets)
-        expected_clearance = min(abs(interface_offsets) ./ hypot(1, p.m));
+        expected_clearance = min(distances);
     end
     tool_layer = double(read('/tool/layer_id'));
     clearance = read('/tool/interface_clearance_m');

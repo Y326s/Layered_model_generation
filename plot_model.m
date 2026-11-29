@@ -15,8 +15,9 @@ function plot_model(x, z, rho, p, cfg, show_colorbar)
     ylabel(['z (' cfg.len_unit ')']);
 
     hold on
+    depths = interface_geometry(p, x);
     for k = 1:numel(p.zic)
-        plot(x*s, (p.zic(k) + p.m(k)*(x - p.xc))*s, 'k--', 'LineWidth', 1.5);
+        plot(x*s, depths(k, :)*s, 'k--', 'LineWidth', 1.5);
     end
     hold off
     axis equal tight

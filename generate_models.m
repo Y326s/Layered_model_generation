@@ -5,7 +5,9 @@ function ds = generate_models(cfg, rho_series)
     % Each row of rho_series specifies one model, with columns top to bottom.
     run_timer = tic;
     is_sweep = nargin == 2;
+    use_grf = isfield(cfg.layer, 'grf');
     if is_sweep
+        assert(~use_grf, 'GRF geometry is supported by the random generator entry point.');
         n_interfaces = cfg.layer.n_layers - 1;
         validateattributes(rho_series, {'numeric'}, ...
             {'2d', 'ncols', cfg.layer.n_layers, 'real', 'finite', 'positive', 'nonempty'});
@@ -59,6 +61,15 @@ function ds = generate_models(cfg, rho_series)
     z = linspace(D.zmin, D.zmax, Nz);
     [XX, ZZ] = meshgrid(x, z);
 
+    % Factor the squared-exponential covariance once for the entire run.
+    if use_grf && nI > 0
+        g = cfg.layer.grf;
+        separation = (x(:) - x) / g.length_scale;
+        correlation = exp(-0.5 * separation.^2);
+        % A small diagonal term stabilizes the nearly singular smooth kernel.
+        factor = g.sigma * chol(correlation + 1e-12 * eye(Nx));
+    end
+
     % ---- data set
     ds.cfg       = cfg;
     ds.ts        = ts;
@@ -75,6 +86,9 @@ function ds = generate_models(cfg, rho_series)
     ds.theta     = zeros(Nm, nI);      % interface tilt (deg)
     ds.slope     = zeros(Nm, nI);      % tan(theta)
     ds.model_elapsed_s = zeros(Nm, 1);
+    if use_grf && nI > 0
+        ds.interface_z = zeros(Nm, nI, Nx);
+    end
 
     nr = 4;
     nc = 6;
@@ -96,6 +110,11 @@ function ds = generate_models(cfg, rho_series)
             valid = false;
             for kk = 1:cfg.layer.max_tries
                 p = sample_params(cfg);
+                if use_grf && nI > 0
+                    p.interface_x = x;
+                    baseline = interface_geometry(p, x);
+                    p.interface_z = baseline + randn(nI, Nx) * factor;
+                end
                 if check_constraints(p, cfg)
                     valid = true;
                     break
@@ -116,6 +135,9 @@ function ds = generate_models(cfg, rho_series)
         ds.zic(ii, :)        = p.zic;
         ds.theta(ii, :)      = p.theta;
         ds.slope(ii, :)      = p.m;
+        if isfield(p, 'interface_z')
+            ds.interface_z(ii, :, :) = reshape(p.interface_z, [1, nI, Nx]);
+        end
 
         if make_overview && ii <= nPlot
             ax = nexttile(tiles, ii);
